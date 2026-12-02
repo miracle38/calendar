@@ -59,6 +59,28 @@ chrome.webRequest.onSendHeaders.addListener(
 );
 
 async function tryRunSync(trigger) {
+    await tryRunLeaveSync(trigger);
+    await tryRunAttendanceSync(trigger);
+}
+
+// 팀 출퇴근 자동 동기화 — 예전엔 팝업 버튼 수동 전용이라, PC 예약 작업(밤 11시)의
+// 그룹웨어 세션이 만료되면 근무시간이 아무도 모르게 비어 버렸다. 이제 연차와 같은 트리거
+// (그룹웨어 방문/1시간 알람)로 1시간 스로틀 안에서 자동 실행. 실패는 알림 없이 로그만 남김
+// (그룹웨어 미로그인 상태에서 매시간 알림이 뜨는 것 방지 — 수동 버튼은 오류를 그대로 보여줌).
+async function tryRunAttendanceSync(trigger) {
+    try {
+        const r = await runAttendanceSync();
+        if (r.skipped) {
+            console.log('[attendance-sync] skipped (' + trigger + '): ' + r.reason);
+            return;
+        }
+        console.log('[attendance-sync] ' + trigger + ' → ' + r.months.join(', ') + ' (' + r.count + '일)');
+    } catch (e) {
+        console.warn('[attendance-sync] failed (' + trigger + '): ' + String(e && e.message || e));
+    }
+}
+
+async function tryRunLeaveSync(trigger) {
     try {
         const r = await runSync();
         if (r.skipped) {

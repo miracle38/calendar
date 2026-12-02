@@ -449,6 +449,14 @@
         .attendance-sync.fresh { color: #27ae60; }
         .attendance-sync.stale { color: #d63031; }
         .attendance-sync.empty { color: #b08900; }
+        .attendance-sync-warning { margin-top: 4px; color: #d63031; }
+        .btn-attendance.has-warning { position: relative; }
+        .btn-attendance.has-warning::after {
+            content: '!'; position: absolute; top: -6px; right: -6px;
+            width: 16px; height: 16px; border-radius: 50%;
+            background: #d63031; color: #fff; font-size: 11px; font-weight: 700;
+            line-height: 16px; text-align: center;
+        }
         @media (max-width: 768px) {
             .attendance-table { font-size: 0.78em; }
             .attendance-table th, .attendance-table td { padding: 5px 6px; }
@@ -1923,7 +1931,7 @@
         <div class="calendar-body">
             <div class="days" id="calendarDays"></div>
         </div>
-        <div class="footer">품질관리팀 Calendar · <a href="javascript:void(0)" onclick="openVersionModal()" title="버전 정보 보기">v<span id="appVersionLabel">1.19.1</span></a></div>
+        <div class="footer">품질관리팀 Calendar · <a href="javascript:void(0)" onclick="openVersionModal()" title="버전 정보 보기">v<span id="appVersionLabel">1.20.0</span></a></div>
     </div>
 
     <!-- 월간 연차 현황 플로팅 -->
@@ -2038,6 +2046,19 @@
 
         // 버전 이력 (최신이 위) — 버전 올릴 때 이 배열 맨 앞에 항목 추가 + 푸터 #appVersionLabel 텍스트 변경
         const VERSION_HISTORY = [
+            {
+                version: '1.20.0',
+                date: '2026-12-02',
+                title: '근태관리 — 출퇴근 동기화 누락 방지',
+                added: [
+                    '확장 v1.4.0 — 출퇴근도 연차처럼 자동 동기화(그룹웨어 방문 시 · 1시간마다, 1시간 스로틀). 예전엔 팝업 버튼을 눌러야만 동기화됐음',
+                    '매달 1~7일에는 지난달 출퇴근도 함께 다시 동기화(확장·밤 11시 예약 작업 모두) — 월말 며칠이 비어 있던 문제 방지',
+                    '밤 11시 예약 작업이 실패하면(그룹웨어 로그인 세션 만료 등) 툴바 [👥 근태관리] 버튼에 빨간 ! 배지와 근태관리 패널 하단에 경고 표시',
+                ],
+                fixed: [
+                    '예약 작업의 그룹웨어 세션이 만료된 채 방치돼 11/30, 8/27·28·31 근무시간이 비어 있던 데이터 복구',
+                ],
+            },
             {
                 version: '1.19.1',
                 date: '2026-10-12',
@@ -2894,6 +2915,7 @@
                 updateAuthUI();
                 setupNotesListener();
                 setupAnnualLeaveListener();
+                setupAttendanceHealthListener();
                 renderCalendar();
                 if (selectedDay !== null) renderEventList();
                 refreshDayNoteBox();
@@ -3883,6 +3905,8 @@
         // 출퇴근: /attendance/{yyyy-MM} — 확장 프로그램이 그룹웨어 팀 전체 출퇴근 API 연동 후 채워줄 예정.
         let attendanceData = {};
         let attendanceMeta = null;
+        let attendanceScriptHealth = null;
+        let attendanceHealthBound = false;
         let attendanceListenerMonth = null;
         let attendanceMetaBound = false;
         let employeeInfoData = {}; // { name: { hireYmd, tenure, career } } — 입사일/총 재직기간/총 경력
@@ -4625,6 +4649,45 @@
             loadAttendanceChartRange();
         }
 
+        // PC 예약 작업(밤 11시 sync-attendance.js)의 성공/실패 — 그룹웨어 세션이 만료돼 몇 달째 실패해도
+        // 아무도 몰랐던 문제 방지. 로그인 시점부터 구독해 툴바 [👥 근태관리] 버튼에 경고 배지를 띄운다.
+        function setupAttendanceHealthListener() {
+            if (!db) return;
+            const want = !!(currentUser && isAdminUser());
+            if (!want) {
+                if (attendanceHealthBound) {
+                    db.ref('/attendance/_scriptHealth').off();
+                    attendanceHealthBound = false;
+                }
+                attendanceScriptHealth = null;
+                renderAttendanceHealthBadge();
+                return;
+            }
+            if (attendanceHealthBound) return;
+            attendanceHealthBound = true;
+            db.ref('/attendance/_scriptHealth').on('value', function(snap) {
+                attendanceScriptHealth = snap.val() || null;
+                renderAttendanceHealthBadge();
+                renderAttendanceSyncStatus();
+            });
+        }
+
+        function attendanceHealthWarning() {
+            const h = attendanceScriptHealth;
+            if (!h || h.ok) return '';
+            return h.sessionExpired
+                ? '밤 11시 자동 동기화 실패 — 그룹웨어 로그인 세션 만료. PC에서 npm run sync:attendance:debug 로 다시 로그인하세요'
+                : '밤 11시 자동 동기화 실패 — ' + (h.error || '원인 불명');
+        }
+
+        function renderAttendanceHealthBadge() {
+            const btn = document.querySelector('.btn-attendance');
+            if (!btn) return;
+            const warn = attendanceHealthWarning();
+            btn.classList.toggle('has-warning', !!warn);
+            btn.title = warn ? '⚠️ ' + warn : '팀 출퇴근·연차 조회 (그룹웨어 연동, 최고 관리자 전용)';
+        }
+
         function setupAttendanceMetaListener() {
             if (!db || attendanceMetaBound || !isAdminUser()) return;
             attendanceMetaBound = true;
@@ -4928,6 +4991,13 @@
             const cls = ageDays >= 7 ? 'stale' : 'fresh';
             el.className = 'attendance-sync ' + cls;
             el.textContent = `🔄 출퇴근 동기화: ${ago} (${stamp})`;
+            const warn = attendanceHealthWarning();
+            if (warn) {
+                const w = document.createElement('div');
+                w.className = 'attendance-sync-warning';
+                w.textContent = '⚠️ ' + warn;
+                el.appendChild(w);
+            }
         }
 
         function renderColorPicker() {

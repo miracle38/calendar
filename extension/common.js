@@ -229,6 +229,7 @@ async function runSync({ force = false } = {}) {
 // ===== 그룹웨어 팀 전체 출퇴근 → 캘린더 Firebase 푸시 (근태관리 팝업 전용, 별도 스로틀) =====
 
 const ATTENDANCE_SYNC_THROTTLE_MS = 60 * 60 * 1000; // 1시간
+const ATTENDANCE_PREV_MONTH_GRACE_DAYS = 7; // 매달 1~7일에는 지난달도 함께 동기화
 
 function employeeInfoListUrl(orgId) {
     return 'https://jiran.api.groupware.pro/v1/hr/mss/employeeinfo/employeeInfoList'
@@ -282,14 +283,16 @@ function currentMonthKey() {
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 }
 
-function monthStartEndYmd() {
-    const d = new Date();
+// offset: 0 = 이번 달, -1 = 지난달
+function monthStartEndYmd(offset = 0) {
+    const now = new Date();
+    const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
     const y = d.getFullYear(), m = d.getMonth();
     const pad = (n) => String(n).padStart(2, '0');
     const startYmd = y + '-' + pad(m + 1) + '-01';
     const lastDay = new Date(y, m + 1, 0).getDate();
     const endYmd = y + '-' + pad(m + 1) + '-' + pad(lastDay);
-    return { startYmd, endYmd };
+    return { startYmd, endYmd, monthKey: y + '-' + pad(m + 1) };
 }
 
 // employeeInfoList → { idByName, infoByName } (infoByName: 입사일/총 재직기간/총 경력)
@@ -364,13 +367,23 @@ async function runAttendanceSync({ force = false } = {}) {
     const employeeIds = Object.values(idByName);
     if (!employeeIds.length) throw new Error('조직원 목록을 가져오지 못했습니다');
 
-    const { startYmd, endYmd } = monthStartEndYmd();
-    const wtPayload = await fetchTeamWorktimes(employeeIds, startYmd, endYmd);
-    const byDate = transformAttendance(idByName, wtPayload, startYmd, endYmd);
-    const monthKey = currentMonthKey();
-    await writeFirebaseAttendance(monthKey, byDate, infoByName, auth.idToken);
+    // 매달 1~7일에는 지난달도 다시 조회 — 월말 며칠이 동기화 안 된 채 달이 넘어가 비는 문제 방지.
+    // 이번 달을 마지막에 써서 _meta 가 이번 달 기준으로 남게 한다.
+    const now = new Date();
+    const months = [];
+    if (now.getDate() <= ATTENDANCE_PREV_MONTH_GRACE_DAYS) months.push(monthStartEndYmd(-1));
+    months.push(monthStartEndYmd(0));
+
+    let count = 0, monthKey = '';
+    for (const mo of months) {
+        const wtPayload = await fetchTeamWorktimes(employeeIds, mo.startYmd, mo.endYmd);
+        const byDate = transformAttendance(idByName, wtPayload, mo.startYmd, mo.endYmd);
+        await writeFirebaseAttendance(mo.monthKey, byDate, infoByName, auth.idToken);
+        count = Object.keys(byDate).length;
+        monthKey = mo.monthKey;
+    }
 
     const lastAttendanceSyncAt = Date.now();
-    await chrome.storage.local.set({ lastAttendanceSyncAt, lastAttendanceSyncCount: Object.keys(byDate).length });
-    return { skipped: false, count: Object.keys(byDate).length, month: monthKey };
+    await chrome.storage.local.set({ lastAttendanceSyncAt, lastAttendanceSyncCount: count });
+    return { skipped: false, count, month: monthKey, months: months.map((m) => m.monthKey) };
 }
