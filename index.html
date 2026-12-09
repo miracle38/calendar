@@ -987,6 +987,14 @@
             background: rgba(255,255,255,0.92); color: #b45309;
             box-shadow: 0 0 0 1px rgba(180,83,9,0.35) inset;
         }
+        /* 품질관리팀 이슈(주황) · 업데이트 내역(파랑)을 한 배지 안에 가로로 — 색상으로 구분 */
+        .day .event-tag .tag-remaining.dual { padding: 1px 2px; display: inline-flex; gap: 2px; }
+        .day .event-tag .tag-remaining .rq,
+        .day .event-tag .tag-remaining .ru { padding: 0 3px; border-radius: 6px; }
+        .day .event-tag .tag-remaining .rq { color: #b45309; background: #ffedd5; }
+        .day .event-tag .tag-remaining .ru { color: #1d4ed8; background: #dbeafe; }
+        .day .event-tag .tag-remaining.only-upd { color: #1d4ed8; box-shadow: 0 0 0 1px rgba(29,78,216,0.35) inset; }
+        .day .event-tag .tag-remaining.dual { box-shadow: 0 0 0 1px rgba(100,116,139,0.35) inset; }
         /* 완료/최종 + 남은 배지: 우측에 세로로 쌓아 한 칸만 차지 (가로 밀림 방지) */
         .day .event-tag .tag-badge-stack {
             display: flex; flex-direction: column; align-items: flex-end;
@@ -1077,6 +1085,11 @@
             border-radius: 6px; padding: 0 4px; flex: 0 0 auto; white-space: nowrap;
             line-height: 1.5;
         }
+        .event-list li .li-remaining.upd {
+            color: #1d4ed8; background: #eff6ff; border-color: rgba(29,78,216,0.35);
+        }
+        .remaining-edit-row label.upd { color: #1d4ed8; }
+        .remaining-edit-row input.upd:focus { border-color: #1d4ed8; }
 
         .event-delete {
             background: none; border: none; color: #e74c3c;
@@ -1931,7 +1944,7 @@
         <div class="calendar-body">
             <div class="days" id="calendarDays"></div>
         </div>
-        <div class="footer">품질관리팀 Calendar · <a href="javascript:void(0)" onclick="openVersionModal()" title="버전 정보 보기">v<span id="appVersionLabel">1.20.0</span></a></div>
+        <div class="footer">품질관리팀 Calendar · <a href="javascript:void(0)" onclick="openVersionModal()" title="버전 정보 보기">v<span id="appVersionLabel">1.21.0</span></a></div>
     </div>
 
     <!-- 월간 연차 현황 플로팅 -->
@@ -1980,8 +1993,10 @@
                         </div>
                     </div>
                     <div class="remaining-edit-row">
-                        <label for="eventRemaining">남은 이슈</label>
+                        <label for="eventRemaining">품질관리팀 이슈</label>
                         <input type="number" id="eventRemaining" min="0" max="999" step="1" placeholder="0" inputmode="numeric">
+                        <label for="eventRemainingUpd" class="upd">업데이트 내역</label>
+                        <input type="number" id="eventRemainingUpd" class="upd" min="0" max="999" step="1" placeholder="0" inputmode="numeric">
                         <span class="rem-hint">개 · 0이면 배지 없음</span>
                     </div>
                     <div class="event-form-row">
@@ -2046,6 +2061,16 @@
 
         // 버전 이력 (최신이 위) — 버전 올릴 때 이 배열 맨 앞에 항목 추가 + 푸터 #appVersionLabel 텍스트 변경
         const VERSION_HISTORY = [
+            {
+                version: '1.21.0',
+                date: '2026-12-09',
+                title: '남은 이슈를 품질관리팀 이슈 · 업데이트 내역 2개로 분리',
+                added: [
+                    '일정 추가/편집 폼의 `남은 이슈` 입력을 **품질관리팀 이슈**(주황)와 **업데이트 내역**(파랑) 2칸으로 분리 — 각각 같은 일정(재확인N차 무시)끼리 개수 동기화·자동 상속',
+                    '일정표 태그에서는 두 값을 한 배지 안에 가로로 나란히 표시하고 **색상으로 구분**(주황=품질관리팀 이슈, 파랑=업데이트 내역) — 위아래로 공간을 차지하지 않도록. 툴팁에 각각의 건수 표시',
+                    '일정 상세 목록 라벨은 `이슈 N` · `업데이트 N`으로 표시. 기존 남은 이슈 값은 품질관리팀 이슈로 그대로 유지',
+                ],
+            },
             {
                 version: '1.20.0',
                 date: '2026-12-02',
@@ -3623,9 +3648,16 @@
                     const progressHtml = progress > 0 ? `<div class="tag-progress"><div class="tag-progress-bar"><div class="tag-progress-fill" style="width:${progress}%"></div></div><span class="tag-progress-pct">${progress}%</span></div>` : '';
                     // 남은 이슈 배지 — 직접 입력한 개수(ev.remaining). 로그인 사용자에게만 노출.
                     // 완료/최종 배지가 함께 있으면 우측에 [완료]/[남은]을 세로로 쌓아 한 칸만 차지 (가로 밀림 방지).
+                    // 품질관리팀 이슈(remaining, 주황)와 업데이트 내역(updRemaining, 파랑)은 한 배지 안에 가로로 나란히 — 색상으로 구분.
                     const remCount = typeof ev === 'object' && typeof ev.remaining === 'number' ? ev.remaining : 0;
-                    const showRem = isAuthView && remCount > 0;
-                    const remSpan = showRem ? `<span class="tag-remaining" title="남은 이슈 ${remCount}건">${remCount}</span>` : '';
+                    const updCount = typeof ev === 'object' && typeof ev.updRemaining === 'number' ? ev.updRemaining : 0;
+                    let remSpan = '';
+                    if (isAuthView && (remCount > 0 || updCount > 0)) {
+                        const remTitle = [remCount > 0 ? `품질관리팀 이슈 ${remCount}건` : '', updCount > 0 ? `업데이트 내역 ${updCount}건` : ''].filter(Boolean).join(' · ');
+                        if (remCount > 0 && updCount > 0) remSpan = `<span class="tag-remaining dual" title="${remTitle}"><span class="rq">${remCount}</span><span class="ru">${updCount}</span></span>`;
+                        else if (remCount > 0) remSpan = `<span class="tag-remaining" title="${remTitle}">${remCount}</span>`;
+                        else remSpan = `<span class="tag-remaining only-upd" title="${remTitle}">${updCount}</span>`;
+                    }
                     const rightBadges = (stHtml && remSpan)
                         ? `<span class="tag-badge-stack">${stHtml}${remSpan}</span>`
                         : `${stHtml}${remSpan}`;
@@ -5072,6 +5104,8 @@
             if (urlInput) urlInput.value = '';
             const remInput = document.getElementById('eventRemaining');
             if (remInput) remInput.value = '';
+            const updInput = document.getElementById('eventRemainingUpd');
+            if (updInput) updInput.value = '';
             document.querySelectorAll('.leave-btn').forEach(btn => { btn.classList.remove('on'); btn.classList.add('off'); });
             document.getElementById('leaveForm').style.display = 'none';
             document.getElementById('memberSelect').value = '';
@@ -5132,7 +5166,9 @@
                 const plannedBadge = isPlanned ? '<span class="li-planned-badge">🔒 예정</span>' : '';
                 const progressHtml = (!isLeave && progress > 0) ? `<span class="li-progress-wrap"><span class="li-progress-bar"><span class="li-progress-fill${progress === 100 ? ' done' : ''}" style="width:${progress}%"></span></span><span class="li-progress-value">${progress}%</span></span>` : '';
                 const remaining = (!isLeave && typeof ev === 'object' && typeof ev.remaining === 'number') ? Math.max(0, ev.remaining) : 0;
-                const remHtml = (isAuthView && remaining > 0) ? `<span class="li-remaining" title="남은 이슈 ${remaining}건">남은 ${remaining}</span>` : '';
+                const updRemaining = (!isLeave && typeof ev === 'object' && typeof ev.updRemaining === 'number') ? Math.max(0, ev.updRemaining) : 0;
+                const remHtml = (isAuthView ? (remaining > 0 ? `<span class="li-remaining" title="품질관리팀 이슈 ${remaining}건">이슈 ${remaining}</span>` : '')
+                    + (updRemaining > 0 ? `<span class="li-remaining upd" title="업데이트 내역 ${updRemaining}건">업데이트 ${updRemaining}</span>` : '') : '');
                 const hasUrl = !isLeave && isAuth && typeof ev === 'object' && typeof ev.url === 'string' && ev.url;
                 const urlBtnHtml = hasUrl ? `<a class="li-url-btn" href="${escHtml(ev.url)}" target="_blank" rel="noopener noreferrer" title="새 탭으로 열기: ${escHtml(ev.url)}" onclick="event.stopPropagation()">🔗</a>` : '';
                 const doneActive = st === 'done' ? ' active-done' : '';
@@ -5336,7 +5372,7 @@
         // ── 남은 이슈(remaining) 동기화 — URL 과 동일하게 base(재확인N차 무시)가 같은 일정끼리 값 공유 ──
         // remaining>0 이면 set, 0 이면 제거(delete). exceptKey 는 "day:idx" 로 자신 제외.
         // "동일한 일정(base 동일) ⇒ 동일한 남은 이슈 개수" 불변식을 캘린더 전체에 유지.
-        function propagateRemainingForSameText(text, remaining, exceptKey) {
+        function propagateRemainingForSameText(text, remaining, exceptKey, field = 'remaining') {
             const base = baseEventText(text);
             if (!base) return Promise.resolve();
             // 1단계: 현재 월 (in-memory)
@@ -5347,15 +5383,15 @@
                     if (typeof ev !== 'object' || ev.leave) return;
                     if ((d + ':' + i) === exceptKey) return;
                     if (baseEventText(ev.text) !== base) return;
-                    if (remaining > 0) ev.remaining = remaining;
-                    else delete ev.remaining;
+                    if (remaining > 0) ev[field] = remaining;
+                    else delete ev[field];
                 });
             });
             // 2단계: 다른 월들 (Firebase)
-            return propagateRemainingAcrossOtherMonths(base, remaining);
+            return propagateRemainingAcrossOtherMonths(base, remaining, field);
         }
 
-        async function propagateRemainingAcrossOtherMonths(base, remaining) {
+        async function propagateRemainingAcrossOtherMonths(base, remaining, field = 'remaining') {
             if (!db || !currentUser) return;
             try {
                 const currentMonthKey = `${currentYear}_${String(currentMonth).padStart(2,'0')}`;
@@ -5379,10 +5415,10 @@
                         arr.forEach(ev => {
                             if (typeof ev !== 'object' || ev.leave) return;
                             if (baseEventText(ev.text) !== base) return;
-                            const before = ev.remaining;
-                            if (remaining > 0) ev.remaining = remaining;
-                            else delete ev.remaining;
-                            if (ev.remaining !== before) changed = true;
+                            const before = ev[field];
+                            if (remaining > 0) ev[field] = remaining;
+                            else delete ev[field];
+                            if (ev[field] !== before) changed = true;
                         });
                     });
                     if (changed) updates['calendar/' + monthKey] = JSON.stringify(monthEvents);
@@ -5398,7 +5434,7 @@
         }
 
         // 새 일정 추가 시 같은 base 의 기존 일정에 남은이슈 값이 있으면 반환 (현재 월 동기 탐색).
-        function findRemainingForSameBase(text) {
+        function findRemainingForSameBase(text, field = 'remaining') {
             const base = baseEventText(text);
             if (!base) return null;
             for (const d of Object.keys(events)) {
@@ -5406,15 +5442,15 @@
                 if (!Array.isArray(arr)) continue;
                 for (const ev of arr) {
                     if (typeof ev !== 'object' || ev.leave) continue;
-                    if (typeof ev.remaining !== 'number' || ev.remaining <= 0) continue;
-                    if (baseEventText(ev.text) === base) return ev.remaining;
+                    if (typeof ev[field] !== 'number' || ev[field] <= 0) continue;
+                    if (baseEventText(ev.text) === base) return ev[field];
                 }
             }
             return null;
         }
 
         // 같은 base 의 일정이 다른 월에 있고 남은이슈 값이 있으면 반환 (비동기 Firebase 탐색).
-        async function findRemainingForSameBaseInOtherMonths(text) {
+        async function findRemainingForSameBaseInOtherMonths(text, field = 'remaining') {
             if (!db || !currentUser) return null;
             const base = baseEventText(text);
             if (!base) return null;
@@ -5437,8 +5473,8 @@
                         if (!Array.isArray(arr)) continue;
                         for (const ev of arr) {
                             if (typeof ev !== 'object' || ev.leave) continue;
-                            if (typeof ev.remaining !== 'number' || ev.remaining <= 0) continue;
-                            if (baseEventText(ev.text) === base) return ev.remaining;
+                            if (typeof ev[field] !== 'number' || ev[field] <= 0) continue;
+                            if (baseEventText(ev.text) === base) return ev[field];
                         }
                     }
                 }
@@ -5474,6 +5510,8 @@
             const progress = progRange ? parseInt(progRange.value, 10) || 0 : 0;
             const remInput = document.getElementById('eventRemaining');
             let remaining = remInput ? Math.max(0, parseInt(remInput.value, 10) || 0) : 0;
+            const updInput = document.getElementById('eventRemainingUpd');
+            let updRemaining = updInput ? Math.max(0, parseInt(updInput.value, 10) || 0) : 0;
             const urlInput = document.getElementById('eventUrl');
             let url = normalizeEventUrl(urlInput && urlInput.value);
             if (!url) {
@@ -5485,17 +5523,36 @@
                 const inherited = findRemainingForSameBase(text);
                 if (inherited) remaining = inherited;
             }
+            if (!updRemaining) {
+                const inheritedUpd = findRemainingForSameBase(text, 'updRemaining');
+                if (inheritedUpd) updRemaining = inheritedUpd;
+            }
             const newEv = { text, color: selectedColor };
             if (planned) newEv.planned = true;
             if (progress > 0) newEv.progress = progress;
             if (remaining > 0) newEv.remaining = remaining;
+            if (updRemaining > 0) newEv.updRemaining = updRemaining;
             if (url) newEv.url = url;
             events[selectedDay].push(newEv);
             const newIdx = events[selectedDay].length - 1;
             const dayForSave = selectedDay;
             if (url) propagateUrlForSameText(text, url, dayForSave + ':' + newIdx);
             if (remaining > 0) propagateRemainingForSameText(text, remaining, dayForSave + ':' + newIdx);
+            if (updRemaining > 0) propagateRemainingForSameText(text, updRemaining, dayForSave + ':' + newIdx, 'updRemaining');
             saveEvents();
+            if (!updRemaining) {
+                findRemainingForSameBaseInOtherMonths(text, 'updRemaining').then(found => {
+                    if (!found) return;
+                    const stillThere = events[dayForSave] && events[dayForSave][newIdx];
+                    if (stillThere && stillThere.text === text && !stillThere.updRemaining) {
+                        stillThere.updRemaining = found;
+                        propagateRemainingForSameText(text, found, dayForSave + ':' + newIdx, 'updRemaining');
+                        saveEvents();
+                        renderCalendar();
+                        if (selectedDay !== null) renderEventList();
+                    }
+                });
+            }
             // 남은 이슈 미입력이고 현재 월에도 없으면 다른 월에서 비동기 검색 → 발견 시 상속 적용
             if (!remaining) {
                 findRemainingForSameBaseInOtherMonths(text).then(found => {
@@ -5670,7 +5727,7 @@
             const remRow = document.createElement('div');
             remRow.className = 'remaining-edit-row';
             const remLabel = document.createElement('label');
-            remLabel.textContent = '남은 이슈';
+            remLabel.textContent = '품질관리팀 이슈';
             const remInput = document.createElement('input');
             remInput.type = 'number';
             remInput.min = '0'; remInput.max = '999'; remInput.step = '1';
@@ -5682,8 +5739,25 @@
             const remHint = document.createElement('span');
             remHint.className = 'rem-hint';
             remHint.textContent = '개 · 0이면 배지 없음';
+            // 업데이트 내역 직접 입력 (같은 행, 파란색)
+            const currentUpd = typeof ev === 'object' && typeof ev.updRemaining === 'number' ? Math.max(0, ev.updRemaining) : 0;
+            let editUpd = currentUpd;
+            const updLabel = document.createElement('label');
+            updLabel.className = 'upd';
+            updLabel.textContent = '업데이트 내역';
+            const updInput = document.createElement('input');
+            updInput.type = 'number';
+            updInput.className = 'upd';
+            updInput.min = '0'; updInput.max = '999'; updInput.step = '1';
+            updInput.placeholder = '0';
+            updInput.value = editUpd > 0 ? String(editUpd) : '';
+            updInput.addEventListener('input', function() {
+                editUpd = Math.max(0, parseInt(updInput.value, 10) || 0);
+            });
             remRow.appendChild(remLabel);
             remRow.appendChild(remInput);
+            remRow.appendChild(updLabel);
+            remRow.appendChild(updInput);
             remRow.appendChild(remHint);
             editWrap.appendChild(remRow);
 
@@ -5703,18 +5777,21 @@
                 const newUrl = normalizeEventUrl(urlInput.value);
                 const prevUrl = typeof ev === 'object' ? (ev.url || null) : null;
                 const prevRemaining = (typeof ev === 'object' && typeof ev.remaining === 'number') ? ev.remaining : 0;
+                const prevUpd = (typeof ev === 'object' && typeof ev.updRemaining === 'number') ? ev.updRemaining : 0;
                 if (newText && typeof ev === 'object') {
                     ev.text = newText;
                     ev.color = editColor;
                     if (editPlanned) ev.planned = true; else delete ev.planned;
                     if (editProgress > 0) ev.progress = editProgress; else delete ev.progress;
                     if (editRemaining > 0) ev.remaining = editRemaining; else delete ev.remaining;
+                    if (editUpd > 0) ev.updRemaining = editUpd; else delete ev.updRemaining;
                     if (newUrl) ev.url = newUrl; else delete ev.url;
                 } else if (newText) {
                     const next = { text: newText, color: editColor };
                     if (editPlanned) next.planned = true;
                     if (editProgress > 0) next.progress = editProgress;
                     if (editRemaining > 0) next.remaining = editRemaining;
+                    if (editUpd > 0) next.updRemaining = editUpd;
                     if (newUrl) next.url = newUrl;
                     events[selectedDay][index] = next;
                 }
@@ -5723,6 +5800,9 @@
                 }
                 if (newText && editRemaining !== prevRemaining) {
                     propagateRemainingForSameText(newText, editRemaining, selectedDay + ':' + index);
+                }
+                if (newText && editUpd !== prevUpd) {
+                    propagateRemainingForSameText(newText, editUpd, selectedDay + ':' + index, 'updRemaining');
                 }
                 saveEvents();
                 renderEventList();
@@ -6178,6 +6258,10 @@
                     if (Number.isFinite(progress) && progress > 0 && progress <= 100) {
                         ev.progress = Math.round(progress);
                     }
+                    ['remaining', 'updRemaining'].forEach(f => {
+                        const n = Number(item[f]);
+                        if (Number.isInteger(n) && n > 0 && n <= 999) ev[f] = n;
+                    });
                     cleaned.push(ev);
                 });
                 if (cleaned.length) out[d] = cleaned;
