@@ -214,7 +214,7 @@ test.describe('3. 공휴일 표시', () => {
         await expect(page.locator('.holiday-name', { hasText: '지방선거' })).toBeVisible();
     });
 
-    test('3-6 근로자의날 (2026년 5월)', async ({ page }) => {
+    test('3-6 노동절 (2026년 5월)', async ({ page }) => {
         await page.goto(URL);
         for (let i = 0; i < 50; i++) {
             const title = await page.locator('#calTitle').textContent();
@@ -225,7 +225,7 @@ test.describe('3. 공휴일 표시', () => {
                 await page.click('button:has-text("◀ 이전")');
             }
         }
-        await expect(page.locator('.holiday-name', { hasText: '근로자의날' })).toBeVisible();
+        await expect(page.locator('.holiday-name', { hasText: '노동절' })).toBeVisible();
     });
 });
 
