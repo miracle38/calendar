@@ -229,6 +229,10 @@
         .audit-act.del { background: #fee2e2; color: #991b1b; }
         .audit-act.edit { background: #dbeafe; color: #1e40af; }
         .audit-act.move { background: #fef3c7; color: #92400e; }
+        .audit-act.login, .audit-act.visit { background: #ede9fe; color: #5b21b6; }
+        .audit-act.logout { background: #f1f5f9; color: #475569; }
+        .audit-kind { color: #667; font-size: 0.9em; white-space: nowrap; }
+        .audit-sub { color: #999; font-size: 0.9em; }
         .audit-arrow { color: #999; margin: 0 4px; }
         .audit-before { color: #999; text-decoration: line-through; }
         .audit-warn { display: inline-block; margin-left: 6px; color: #b45309; font-size: 0.8em; }
@@ -1784,18 +1788,28 @@
     <div class="audit-overlay" id="auditOverlay" onclick="if(event.target===this)closeAuditLog()">
         <div class="audit-box">
             <div class="audit-header">
-                <h2>🧾 감사 로그 — 일정 변경 기록</h2>
+                <h2>🧾 감사 로그 — 변경·접속 기록</h2>
                 <button class="audit-close" onclick="closeAuditLog()" aria-label="닫기">&times;</button>
             </div>
             <div class="audit-filters">
                 <select id="auditFilterMonth" onchange="renderAuditLog()"><option value="">전체 월</option></select>
                 <select id="auditFilterUser" onchange="renderAuditLog()"><option value="">전체 사용자</option></select>
+                <select id="auditFilterType" onchange="renderAuditLog()">
+                    <option value="">전체 구분</option>
+                    <option value="event">일정·휴가</option>
+                    <option value="note">날짜 메모</option>
+                    <option value="memo">상단 메모</option>
+                    <option value="auth">로그인·접속</option>
+                </select>
                 <select id="auditFilterAct" onchange="renderAuditLog()">
                     <option value="">전체 동작</option>
                     <option value="add">추가</option>
                     <option value="del">삭제</option>
                     <option value="edit">수정</option>
                     <option value="move">이동</option>
+                    <option value="login">로그인</option>
+                    <option value="visit">접속</option>
+                    <option value="logout">로그아웃</option>
                 </select>
                 <input type="search" id="auditFilterText" placeholder="이름·내용 검색" oninput="renderAuditLog()">
                 <span class="audit-count" id="auditCount"></span>
@@ -2001,7 +2015,7 @@
                 <button class="auth-only admin-only btn-import" onclick="document.getElementById('importFile').click()">불러오기</button>
                 <button class="auth-only admin-only btn-attendance" onclick="openAttendancePanel()" title="팀 출퇴근·연차 조회 (그룹웨어 연동, 최고 관리자 전용)">👥 근태관리</button>
                 <button class="auth-only admin-only btn-dinner" onclick="openDinnerPanel()" title="회식비 부여·사용 내역 (최고 관리자 전용)">🍻 회식비</button>
-                <button class="auth-only btn-audit" onclick="openAuditLog()" title="누가 언제 어떤 일정을 추가·삭제·수정했는지 기록 (로그인 사용자 전용)">🧾 감사 로그</button>
+                <button class="auth-only btn-audit" onclick="openAuditLog()" title="일정·메모 변경과 로그인 기록 (로그인 사용자 전용)">🧾 감사 로그</button>
                 <button class="btn-print" onclick="window.print()">인쇄</button>
                 <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)">
                 <button id="authBtn" class="auth-btn" onclick="doLogin()">로그인</button>
@@ -2010,7 +2024,7 @@
         <div class="calendar-body">
             <div class="days" id="calendarDays"></div>
         </div>
-        <div class="footer">품질관리팀 Calendar · <a href="javascript:void(0)" onclick="openVersionModal()" title="버전 정보 보기">v<span id="appVersionLabel">1.22.1</span></a></div>
+        <div class="footer">품질관리팀 Calendar · <a href="javascript:void(0)" onclick="openVersionModal()" title="버전 정보 보기">v<span id="appVersionLabel">1.22.2</span></a></div>
     </div>
 
     <!-- 월간 연차 현황 플로팅 -->
@@ -2127,6 +2141,16 @@
 
         // 버전 이력 (최신이 위) — 버전 올릴 때 이 배열 맨 앞에 항목 추가 + 푸터 #appVersionLabel 텍스트 변경
         const VERSION_HISTORY = [
+            {
+                version: '1.22.2',
+                date: '2026-12-23',
+                title: '감사 로그에 메모·로그인 기록 추가',
+                added: [
+                    '날짜 메모와 상단 📝 메모 변경 기록 (바뀌기 전·후 내용 앞부분)',
+                    '로그인 기록 — 직접 로그인(이메일/Google), 자동 로그인 상태로 접속(탭당 1회), 로그아웃 · 기기/브라우저 표시. 읽기 전용 계정 포함',
+                    '감사 로그 [구분] 필터 (일정·휴가 / 날짜 메모 / 상단 메모 / 로그인·접속)',
+                ],
+            },
             {
                 version: '1.22.1',
                 date: '2026-12-23',
@@ -3053,6 +3077,7 @@
                     return;
                 }
                 currentUser = user;
+                recordAuthAudit(user);
                 updateAuthUI();
                 setupNotesListener();
                 setupAnnualLeaveListener();
@@ -3068,7 +3093,8 @@
         function doLogin() {
             if (currentUser) {
                 if (!confirm('로그아웃 하시겠습니까?')) return;
-                firebase.auth().signOut();
+                sessionStorage.removeItem('auditVisitLogged');
+                pushAudit({ type: 'logout', ua: auditUa() }).then(function() { firebase.auth().signOut(); });
             } else {
                 document.getElementById('loginOverlay').classList.add('active');
                 document.getElementById('loginEmail').value = '';
@@ -3109,6 +3135,7 @@
             var email = document.getElementById('loginEmail').value.trim();
             var password = document.getElementById('loginPassword').value;
             if (!email || !password) { alert('이메일과 비밀번호를 입력하세요.'); return; }
+            auditPendingLogin = '이메일';
             firebase.auth().signInWithEmailAndPassword(email, password).then(function() {
                 closeLoginModal();
             }).catch(function(error) {
@@ -3118,6 +3145,7 @@
 
         function doGoogleLogin() {
             var provider = new firebase.auth.GoogleAuthProvider();
+            auditPendingLogin = 'Google';
             firebase.auth().signInWithPopup(provider).then(function() {
                 closeLoginModal();
             }).catch(function(error) {
@@ -3442,6 +3470,10 @@
                 if (remote.updatedAt !== payload.updatedAt) {
                     throw new Error('서버에 저장되지 않았습니다 · 서버값: ' + JSON.stringify(serverVal).substring(0, 100));
                 }
+                const prevMemoText = memoData && memoData.text || '';
+                if (auditPlain(prevMemoText) !== auditPlain(payload.text)) {
+                    pushAudit({ type: 'memo', changes: [{ a: prevMemoText ? 'edit' : 'add', b: auditExcerpt(prevMemoText), t: auditExcerpt(payload.text), len: auditPlain(payload.text).length }] });
+                }
                 memoData = payload;
                 clearMemoDraft();
                 memoDraftActive = false;
@@ -3696,16 +3728,48 @@
                 const fromCache = !base || base.fromCache;
                 setAuditBase(path, newEvents, false);
                 if (!changes.length) return;
-                db.ref('audit_log').push({
-                    ts: firebase.database.ServerValue.TIMESTAMP,
-                    user: currentUser.email || '',
-                    name: currentUser.displayName || '',
-                    ym: ym,
-                    fromCache: fromCache,
-                    total: changes.length,
-                    changes: changes.slice(0, 300)
-                }).catch(function(e) { console.warn('감사 로그 기록 실패', e); });
+                pushAudit({ type: 'event', ym: ym, fromCache: fromCache, total: changes.length, changes: changes.slice(0, 300) });
             } catch (e) { console.warn('감사 로그 계산 실패', e); }
+        }
+        // 공통 기록 함수 — type: event(일정) / note(날짜 메모) / memo(상단 메모) / login·visit·logout(접속)
+        function pushAudit(rec, user) {
+            const u = user || currentUser;
+            if (!db || !u || !u.email) return Promise.resolve();
+            rec.ts = firebase.database.ServerValue.TIMESTAMP;
+            rec.user = u.email;
+            rec.name = u.displayName || '';
+            return db.ref('audit_log').push(rec).then(function() {}, function(e) { console.warn('감사 로그 기록 실패', e); });
+        }
+        function auditPlain(html) {
+            const tmp = document.createElement('div');
+            tmp.innerHTML = sanitizeMemoHtml(String(html || '')).replace(/<br\s*\/?>/gi, ' ').replace(/<\/(p|div|li|h[1-6])>/gi, ' ');
+            return (tmp.textContent || '').replace(/\s+/g, ' ').trim();
+        }
+        function auditExcerpt(html) {
+            const t = auditPlain(html);
+            return t.length > 200 ? t.slice(0, 200) + '…' : t;
+        }
+        function auditUa() {
+            const ua = navigator.userAgent || '';
+            const dev = /Mobile|Android|iPhone|iPad/i.test(ua) ? '모바일' : 'PC';
+            const br = /Edg\//.test(ua) ? 'Edge' : /Whale\//.test(ua) ? 'Whale' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '기타';
+            return dev + ' · ' + br;
+        }
+        // 로그인 기록: 직접 로그인은 login, 자동 로그인 상태로 페이지를 연 경우는 탭당 1회 visit
+        let auditPendingLogin = '';
+        function recordAuthAudit(user) {
+            try {
+                if (!user) return;
+                if (auditPendingLogin) {
+                    pushAudit({ type: 'login', method: auditPendingLogin, ua: auditUa() }, user);
+                    auditPendingLogin = '';
+                    sessionStorage.setItem('auditVisitLogged', user.email);
+                    return;
+                }
+                if (sessionStorage.getItem('auditVisitLogged') === user.email) return;
+                sessionStorage.setItem('auditVisitLogged', user.email);
+                pushAudit({ type: 'visit', ua: auditUa() }, user);
+            } catch (e) { console.warn('접속 기록 실패', e); }
         }
 
         let auditRecords = [];
@@ -3747,7 +3811,7 @@
             const mSel = document.getElementById('auditFilterMonth');
             const uSel = document.getElementById('auditFilterUser');
             const mVal = mSel.value, uVal = uSel.value;
-            const months = Array.from(new Set(auditRecords.map(function(r) { return r.ym; }))).sort().reverse();
+            const months = Array.from(new Set(auditRecords.map(function(r) { return r.ym; }).filter(Boolean))).sort().reverse();
             const users = Array.from(new Set(auditRecords.map(function(r) { return r.user; }))).sort();
             mSel.innerHTML = '<option value="">전체 월</option>' + months.map(function(m) { return '<option value="' + escHtml(m) + '">' + escHtml(m) + '</option>'; }).join('');
             uSel.innerHTML = '<option value="">전체 사용자</option>' + users.map(function(u) { return '<option value="' + escHtml(u) + '">' + escHtml(u) + '</option>'; }).join('');
@@ -3765,34 +3829,42 @@
             if (!body) return;
             const fm = document.getElementById('auditFilterMonth').value;
             const fu = document.getElementById('auditFilterUser').value;
+            const fk = document.getElementById('auditFilterType').value;
             const fa = document.getElementById('auditFilterAct').value;
             const ft = document.getElementById('auditFilterText').value.trim().toLowerCase();
-            const ACT = { add: '추가', del: '삭제', edit: '수정', move: '이동' };
+            const ACT = { add: '추가', del: '삭제', edit: '수정', move: '이동', login: '로그인', visit: '접속', logout: '로그아웃' };
+            const KIND = { event: '일정·휴가', note: '날짜 메모', memo: '상단 메모', auth: '로그인·접속' };
+            const kindOf = function(r) { const t = r.type || 'event'; return (t === 'login' || t === 'visit' || t === 'logout') ? 'auth' : t; };
             const rows = [];
             auditRecords.forEach(function(r) {
+                const kind = kindOf(r);
                 if (fm && r.ym !== fm) return;
                 if (fu && r.user !== fu) return;
-                (r.changes || []).forEach(function(c) {
+                if (fk && kind !== fk) return;
+                const list = kind === 'auth' ? [{ a: r.type, t: (r.method ? r.method + ' 로그인 · ' : '') + (r.ua || '') }] : (r.changes || []);
+                list.forEach(function(c) {
                     if (fa && c.a !== fa) return;
-                    if (ft && ((c.b || '') + ' ' + (c.t || '') + ' ' + (r.user || '')).toLowerCase().indexOf(ft) === -1) return;
-                    rows.push({ r: r, c: c });
+                    if (ft && ((c.b || '') + ' ' + (c.t || '') + ' ' + (r.user || '') + ' ' + (r.name || '')).toLowerCase().indexOf(ft) === -1) return;
+                    rows.push({ r: r, c: c, kind: kind });
                 });
             });
             document.getElementById('auditCount').textContent = rows.length + '건';
             if (!rows.length) { body.innerHTML = '<div class="audit-empty">기록이 없습니다.</div>'; return; }
-            const ymd = function(ym, d) { return ym + '-' + String(d).padStart(2, '0'); };
-            body.innerHTML = '<table class="audit-table"><thead><tr><th>변경 시각</th><th>사용자</th><th>일정 날짜</th><th>동작</th><th>내용</th></tr></thead><tbody>' +
+            const ymd = function(ym, d) { return (ym && d) ? ym + '-' + String(d).padStart(2, '0') : '-'; };
+            body.innerHTML = '<table class="audit-table"><thead><tr><th>시각</th><th>사용자</th><th>구분</th><th>대상 날짜</th><th>동작</th><th>내용</th></tr></thead><tbody>' +
                 rows.slice(0, 2000).map(function(x) {
                     const r = x.r, c = x.c;
                     let content;
-                    if (c.a === 'edit') content = '<span class="audit-before">' + escHtml(c.b || '') + '</span><span class="audit-arrow">→</span>' + escHtml(c.t || '');
+                    if (x.kind === 'auth') content = '<span class="audit-sub">' + escHtml(c.t || '') + '</span>';
+                    else if (c.a === 'edit') content = '<span class="audit-before">' + escHtml(c.b || '') + '</span><span class="audit-arrow">→</span>' + escHtml(c.t || '');
                     else if (c.a === 'del') content = escHtml(c.b || '');
                     else if (c.a === 'move') content = escHtml(c.t || '') + ' <span class="audit-arrow">(' + escHtml(ymd(r.ym, c.f)) + '에서 옮김)</span>';
                     else content = escHtml(c.t || '');
                     if (r.fromCache) content += '<span class="audit-warn" title="서버 데이터를 받기 전에 저장되어, 다른 사람이 넣은 일정을 덮어썼을 수 있습니다">⚠ 캐시 기준 저장</span>';
                     return '<tr><td class="nowrap audit-when">' + fmtAuditTime(r.ts) + '</td>' +
                         '<td class="nowrap audit-user" title="' + escHtml(r.user || '') + '">' + escHtml(r.name || r.user || '') + '</td>' +
-                        '<td class="nowrap">' + escHtml(ymd(r.ym, c.d)) + '</td>' +
+                        '<td class="audit-kind">' + KIND[x.kind] + '</td>' +
+                        '<td class="nowrap">' + escHtml(x.kind === 'auth' || x.kind === 'memo' ? '-' : ymd(r.ym, c.d)) + '</td>' +
                         '<td><span class="audit-act ' + escHtml(c.a) + '">' + (ACT[c.a] || escHtml(c.a)) + '</span></td>' +
                         '<td>' + content + '</td></tr>';
                 }).join('') + '</tbody></table>';
@@ -3834,6 +3906,13 @@
             const finalValue = isEmpty ? '' : html;
             const prev = dayNotes[selectedDay] || '';
             if (finalValue === prev) return;
+            (function() {
+                const b = auditExcerpt(prev), t = auditExcerpt(finalValue);
+                if (b === t && prev && finalValue) return; // 서식만 바뀐 경우
+                const a = !prev ? 'add' : (!finalValue ? 'del' : 'edit');
+                const ym = currentYear + '-' + String(currentMonth).padStart(2, '0');
+                pushAudit({ type: 'note', ym: ym, changes: [{ a: a, d: Number(selectedDay), b: b, t: t }] });
+            })();
             if (finalValue) dayNotes[selectedDay] = finalValue;
             else delete dayNotes[selectedDay];
             saveDayNotes();

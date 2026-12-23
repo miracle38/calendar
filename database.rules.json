@@ -46,7 +46,7 @@
         "ts"
       ],
       "$logId": {
-        ".write": "auth != null && (auth.token.email === 'miracle0938@gmail.com' || auth.token.email === 'miracle38@jiran.com') && !data.exists() && newData.hasChildren(['ts', 'user', 'ym', 'changes']) && newData.child('user').val() === auth.token.email && newData.child('ts').val() === now"
+        ".write": "auth != null && (auth.token.email === 'miracle0938@gmail.com' || auth.token.email === 'miracle38@jiran.com' || auth.token.email === 'wjdrytn1@gmail.com' || auth.token.email === 'miraclejiran1@gmail.com') && !data.exists() && newData.hasChildren(['ts', 'user', 'type']) && newData.child('user').val() === auth.token.email && newData.child('ts').val() === now && ((auth.token.email === 'miracle0938@gmail.com' || auth.token.email === 'miracle38@jiran.com') || newData.child('type').val() === 'login' || newData.child('type').val() === 'visit' || newData.child('type').val() === 'logout')"
       }
     }
   }
