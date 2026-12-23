@@ -39,6 +39,15 @@
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid && (auth.token.email === 'miracle0938@gmail.com' || auth.token.email === 'miracle38@jiran.com')"
       }
+    },
+    "audit_log": {
+      ".read": "auth != null && (auth.token.email === 'miracle0938@gmail.com' || auth.token.email === 'miracle38@jiran.com' || auth.token.email === 'wjdrytn1@gmail.com' || auth.token.email === 'miraclejiran1@gmail.com')",
+      ".indexOn": [
+        "ts"
+      ],
+      "$logId": {
+        ".write": "auth != null && (auth.token.email === 'miracle0938@gmail.com' || auth.token.email === 'miracle38@jiran.com') && !data.exists() && newData.hasChildren(['ts', 'user', 'ym', 'changes']) && newData.child('user').val() === auth.token.email && newData.child('ts').val() === now"
+      }
     }
   }
 }

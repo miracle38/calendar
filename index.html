@@ -190,6 +190,49 @@
         .memo-actions .btn-cancel:hover { background: #e0e0e0; }
 
         /* 버전 정보 모달 */
+        /* 감사 로그 */
+        .audit-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.45); z-index: 1600; justify-content: center; align-items: center;
+        }
+        .audit-overlay.active { display: flex; }
+        .audit-box {
+            background: #fff; border-radius: 16px; width: 96%; max-width: 1000px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.25); overflow: hidden; animation: modalIn 0.2s ease;
+            display: flex; flex-direction: column; max-height: 86vh;
+        }
+        .audit-header {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); color: #fff; padding: 16px 22px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .audit-header h2 { font-size: 1.1em; font-weight: 700; }
+        .audit-close { background: none; border: none; color: #fff; font-size: 1.5em; cursor: pointer; opacity: 0.85; line-height: 1; }
+        .audit-close:hover { opacity: 1; }
+        .audit-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 12px 22px; border-bottom: 1px solid #eee; background: #fafbfc; }
+        .audit-filters select, .audit-filters input {
+            padding: 6px 10px; border: 1px solid #d0d5dd; border-radius: 8px; font-size: 0.85em; font-family: inherit; background: #fff;
+        }
+        .audit-filters input[type="search"] { flex: 1; min-width: 160px; }
+        .audit-count { color: #888; font-size: 0.8em; margin-left: auto; }
+        .audit-body { overflow: auto; padding: 0 22px 16px; }
+        .audit-table { width: 100%; border-collapse: collapse; font-size: 0.85em; }
+        .audit-table th {
+            position: sticky; top: 0; background: #fff; text-align: left; color: #667; font-weight: 600;
+            padding: 10px 8px; border-bottom: 2px solid #e5e7eb; white-space: nowrap;
+        }
+        .audit-table td { padding: 8px; border-bottom: 1px solid #f0f0f0; vertical-align: top; color: #333; }
+        .audit-table td.nowrap { white-space: nowrap; }
+        .audit-table .audit-when { color: #555; font-variant-numeric: tabular-nums; }
+        .audit-table .audit-user { color: #1e3c72; font-weight: 600; }
+        .audit-act { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.85em; font-weight: 700; white-space: nowrap; }
+        .audit-act.add { background: #d1fae5; color: #065f46; }
+        .audit-act.del { background: #fee2e2; color: #991b1b; }
+        .audit-act.edit { background: #dbeafe; color: #1e40af; }
+        .audit-act.move { background: #fef3c7; color: #92400e; }
+        .audit-arrow { color: #999; margin: 0 4px; }
+        .audit-before { color: #999; text-decoration: line-through; }
+        .audit-warn { display: inline-block; margin-left: 6px; color: #b45309; font-size: 0.8em; }
+        .audit-empty { text-align: center; color: #999; padding: 40px 0; }
         .version-overlay {
             display: none; position: fixed; top: 0; left: 0;
             width: 100%; height: 100%;
@@ -1738,6 +1781,28 @@
             </div>
         </div>
     </div>
+    <div class="audit-overlay" id="auditOverlay" onclick="if(event.target===this)closeAuditLog()">
+        <div class="audit-box">
+            <div class="audit-header">
+                <h2>🧾 감사 로그 — 일정 변경 기록</h2>
+                <button class="audit-close" onclick="closeAuditLog()" aria-label="닫기">&times;</button>
+            </div>
+            <div class="audit-filters">
+                <select id="auditFilterMonth" onchange="renderAuditLog()"><option value="">전체 월</option></select>
+                <select id="auditFilterUser" onchange="renderAuditLog()"><option value="">전체 사용자</option></select>
+                <select id="auditFilterAct" onchange="renderAuditLog()">
+                    <option value="">전체 동작</option>
+                    <option value="add">추가</option>
+                    <option value="del">삭제</option>
+                    <option value="edit">수정</option>
+                    <option value="move">이동</option>
+                </select>
+                <input type="search" id="auditFilterText" placeholder="이름·내용 검색" oninput="renderAuditLog()">
+                <span class="audit-count" id="auditCount"></span>
+            </div>
+            <div class="audit-body" id="auditBody"></div>
+        </div>
+    </div>
     <div class="attendance-overlay" id="attendanceOverlay" onclick="if(event.target===this)closeAttendancePanel()">
         <div class="attendance-box">
             <div class="attendance-header">
@@ -1936,6 +2001,7 @@
                 <button class="auth-only admin-only btn-import" onclick="document.getElementById('importFile').click()">불러오기</button>
                 <button class="auth-only admin-only btn-attendance" onclick="openAttendancePanel()" title="팀 출퇴근·연차 조회 (그룹웨어 연동, 최고 관리자 전용)">👥 근태관리</button>
                 <button class="auth-only admin-only btn-dinner" onclick="openDinnerPanel()" title="회식비 부여·사용 내역 (최고 관리자 전용)">🍻 회식비</button>
+                <button class="auth-only btn-audit" onclick="openAuditLog()" title="누가 언제 어떤 일정을 추가·삭제·수정했는지 기록 (로그인 사용자 전용)">🧾 감사 로그</button>
                 <button class="btn-print" onclick="window.print()">인쇄</button>
                 <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)">
                 <button id="authBtn" class="auth-btn" onclick="doLogin()">로그인</button>
@@ -1944,7 +2010,7 @@
         <div class="calendar-body">
             <div class="days" id="calendarDays"></div>
         </div>
-        <div class="footer">품질관리팀 Calendar · <a href="javascript:void(0)" onclick="openVersionModal()" title="버전 정보 보기">v<span id="appVersionLabel">1.21.2</span></a></div>
+        <div class="footer">품질관리팀 Calendar · <a href="javascript:void(0)" onclick="openVersionModal()" title="버전 정보 보기">v<span id="appVersionLabel">1.22.0</span></a></div>
     </div>
 
     <!-- 월간 연차 현황 플로팅 -->
@@ -2061,6 +2127,16 @@
 
         // 버전 이력 (최신이 위) — 버전 올릴 때 이 배열 맨 앞에 항목 추가 + 푸터 #appVersionLabel 텍스트 변경
         const VERSION_HISTORY = [
+            {
+                version: '1.22.0',
+                date: '2026-12-23',
+                title: '감사 로그 — 일정 변경 기록',
+                added: [
+                    '툴바 **[🧾 감사 로그]** 버튼 (로그인 사용자 전용) — 누가·언제·어느 날짜의 일정을 추가/삭제/수정/이동했는지 표로 확인, 월·사용자·동작·검색어 필터',
+                    '일정·휴가를 저장할 때마다 저장 전후를 비교해 Firebase `/audit_log` 에 자동 기록. 기록은 추가만 가능하고 화면에서 수정·삭제 불가',
+                    '서버 데이터를 받기 전(브라우저 캐시 기준)에 저장된 경우 **⚠ 캐시 기준 저장** 경고 표시 — 다른 사람이 넣은 일정을 덮어썼을 가능성 추적용',
+                ],
+            },
             {
                 version: '1.21.2',
                 date: '2026-12-23',
@@ -3073,6 +3149,7 @@
                 if (memoOv && memoOv.classList.contains('active')) closeMemo();
                 const dinOv = document.getElementById('dinnerOverlay');
                 if (dinOv && dinOv.classList.contains('active')) closeDinnerPanel();
+                stopAuditListener();
                 // 로그아웃 시 통계 패널 열려 있으면 닫기
                 const statsPanel = document.getElementById('statsPanel');
                 const statsFab = document.getElementById('statsFab');
@@ -3416,9 +3493,11 @@
                 db.ref(currentListenerPath).off();
             }
             currentListenerPath = dbPath();
+            setAuditBase(currentListenerPath, events, true);
             db.ref(currentListenerPath).on('value', function(snapshot) {
                 const val = snapshot.val();
                 events = val ? JSON.parse(val) : {};
+                setAuditBase(currentListenerPath, events, false);
                 localStorage.setItem(storageKey(), JSON.stringify(events));
                 renderCalendar();
                 if (selectedDay !== null) renderEventList();
@@ -3532,7 +3611,177 @@
 
         function saveEvents() {
             localStorage.setItem(storageKey(), JSON.stringify(events));
-            if (db) db.ref(dbPath()).set(JSON.stringify(events));
+            if (db) {
+                recordAuditLog(dbPath(), events);
+                db.ref(dbPath()).set(JSON.stringify(events));
+            }
+        }
+
+        // ===== 감사 로그 =====
+        // 저장 직전 상태(auditBase)와 새 상태를 날짜별로 비교해 추가·삭제·수정·이동을 /audit_log 에 남김
+        // auditBase.fromCache = true 면 서버 데이터를 받기 전(브라우저 캐시 기준)에 저장한 것 → 로그에 경고 표시
+        let auditBase = null;
+        function setAuditBase(path, data, fromCache) {
+            auditBase = { path: path, data: JSON.parse(JSON.stringify(data || {})), fromCache: !!fromCache };
+        }
+        function auditNorm(ev) {
+            return (typeof ev === 'object' && ev !== null) ? ev : { text: String(ev == null ? '' : ev) };
+        }
+        function auditDesc(ev) {
+            ev = auditNorm(ev);
+            let s = ev.leave ? (LEAVE_LABELS[safeLeaveType(ev.leaveType)] + ': ' + (ev.text || '')) : (ev.text || '');
+            const tags = [];
+            if (ev.planned) tags.push('예정');
+            if (ev.status === 'done') tags.push('완료');
+            if (ev.status === 'final') tags.push('최종');
+            if (ev.progress) tags.push(ev.progress + '%');
+            if (ev.remaining) tags.push('남은 ' + ev.remaining);
+            if (tags.length) s += ' [' + tags.join(', ') + ']';
+            return s.slice(0, 300);
+        }
+        function diffEventsForAudit(oldEv, newEv) {
+            const changes = [];
+            const days = new Set(Object.keys(oldEv || {}).concat(Object.keys(newEv || {})));
+            const dels = [], adds = [];
+            days.forEach(function(d) {
+                const o = ((oldEv || {})[d] || []).map(auditNorm);
+                const n = ((newEv || {})[d] || []).map(auditNorm);
+                const nLeft = n.map(function(x) { return JSON.stringify(x); });
+                const oRest = [];
+                o.forEach(function(x) {
+                    const k = JSON.stringify(x);
+                    const i = nLeft.indexOf(k);
+                    if (i >= 0) nLeft[i] = null; else oRest.push(x);
+                });
+                let nRest = n.filter(function(_, i) { return nLeft[i] !== null; });
+                // 같은 이름(휴가 여부 포함)끼리는 '수정'으로 묶음
+                const oUnpaired = [];
+                oRest.forEach(function(x) {
+                    const j = nRest.findIndex(function(y) { return y.text === x.text && !!y.leave === !!x.leave; });
+                    if (j >= 0) { changes.push({ a: 'edit', d: Number(d), b: auditDesc(x), t: auditDesc(nRest[j]) }); nRest.splice(j, 1); }
+                    else oUnpaired.push(x);
+                });
+                // 하나 지우고 하나 넣은 경우는 이름 변경으로 봄
+                if (oUnpaired.length === 1 && nRest.length === 1 && !!oUnpaired[0].leave === !!nRest[0].leave) {
+                    changes.push({ a: 'edit', d: Number(d), b: auditDesc(oUnpaired[0]), t: auditDesc(nRest[0]) });
+                    return;
+                }
+                oUnpaired.forEach(function(x) { dels.push({ d: Number(d), k: JSON.stringify(x), x: x }); });
+                nRest.forEach(function(x) { adds.push({ d: Number(d), k: JSON.stringify(x), x: x }); });
+            });
+            // 같은 항목이 다른 날짜로 옮겨졌으면 '이동'
+            dels.forEach(function(del) {
+                const j = adds.findIndex(function(ad) { return ad.k === del.k; });
+                if (j >= 0) { changes.push({ a: 'move', d: adds[j].d, f: del.d, t: auditDesc(del.x) }); adds.splice(j, 1); }
+                else changes.push({ a: 'del', d: del.d, b: auditDesc(del.x) });
+            });
+            adds.forEach(function(ad) { changes.push({ a: 'add', d: ad.d, t: auditDesc(ad.x) }); });
+            changes.sort(function(x, y) { return x.d - y.d; });
+            return changes;
+        }
+        function recordAuditLog(path, newEvents) {
+            try {
+                if (!db || !currentUser) return;
+                const ym = path.replace('calendar/', '').replace('_', '-');
+                const base = (auditBase && auditBase.path === path) ? auditBase : null;
+                const changes = diffEventsForAudit(base ? base.data : {}, newEvents);
+                const fromCache = !base || base.fromCache;
+                setAuditBase(path, newEvents, false);
+                if (!changes.length) return;
+                db.ref('audit_log').push({
+                    ts: firebase.database.ServerValue.TIMESTAMP,
+                    user: currentUser.email || '',
+                    name: currentUser.displayName || '',
+                    ym: ym,
+                    fromCache: fromCache,
+                    total: changes.length,
+                    changes: changes.slice(0, 300)
+                }).catch(function(e) { console.warn('감사 로그 기록 실패', e); });
+            } catch (e) { console.warn('감사 로그 계산 실패', e); }
+        }
+
+        let auditRecords = [];
+        let auditListening = false;
+        function openAuditLog() {
+            if (!currentUser) { alert('로그인 후 이용할 수 있습니다.'); return; }
+            document.getElementById('auditOverlay').classList.add('active');
+            document.getElementById('auditBody').innerHTML = '<div class="audit-empty">불러오는 중…</div>';
+            if (!auditListening && db) {
+                auditListening = true;
+                db.ref('audit_log').orderByChild('ts').limitToLast(1000).on('value', function(snap) {
+                    const list = [];
+                    snap.forEach(function(c) { const v = c.val(); if (v) list.push(v); });
+                    auditRecords = list.reverse();
+                    fillAuditFilters();
+                    renderAuditLog();
+                }, function(err) {
+                    auditListening = false;
+                    document.getElementById('auditBody').innerHTML = '<div class="audit-empty">감사 로그를 불러올 수 없습니다. (' + escHtml(err && err.code || '') + ')</div>';
+                });
+            }
+        }
+        function closeAuditLog() {
+            document.getElementById('auditOverlay').classList.remove('active');
+        }
+        function stopAuditListener() {
+            if (auditListening && db) db.ref('audit_log').off();
+            auditListening = false;
+            auditRecords = [];
+            closeAuditLog();
+        }
+        function fillAuditFilters() {
+            const mSel = document.getElementById('auditFilterMonth');
+            const uSel = document.getElementById('auditFilterUser');
+            const mVal = mSel.value, uVal = uSel.value;
+            const months = Array.from(new Set(auditRecords.map(function(r) { return r.ym; }))).sort().reverse();
+            const users = Array.from(new Set(auditRecords.map(function(r) { return r.user; }))).sort();
+            mSel.innerHTML = '<option value="">전체 월</option>' + months.map(function(m) { return '<option value="' + escHtml(m) + '">' + escHtml(m) + '</option>'; }).join('');
+            uSel.innerHTML = '<option value="">전체 사용자</option>' + users.map(function(u) { return '<option value="' + escHtml(u) + '">' + escHtml(u) + '</option>'; }).join('');
+            mSel.value = months.indexOf(mVal) >= 0 ? mVal : '';
+            uSel.value = users.indexOf(uVal) >= 0 ? uVal : '';
+        }
+        function fmtAuditTime(ts) {
+            if (!ts) return '-';
+            const d = new Date(ts);
+            const p = function(n) { return String(n).padStart(2, '0'); };
+            return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+        }
+        function renderAuditLog() {
+            const body = document.getElementById('auditBody');
+            if (!body) return;
+            const fm = document.getElementById('auditFilterMonth').value;
+            const fu = document.getElementById('auditFilterUser').value;
+            const fa = document.getElementById('auditFilterAct').value;
+            const ft = document.getElementById('auditFilterText').value.trim().toLowerCase();
+            const ACT = { add: '추가', del: '삭제', edit: '수정', move: '이동' };
+            const rows = [];
+            auditRecords.forEach(function(r) {
+                if (fm && r.ym !== fm) return;
+                if (fu && r.user !== fu) return;
+                (r.changes || []).forEach(function(c) {
+                    if (fa && c.a !== fa) return;
+                    if (ft && ((c.b || '') + ' ' + (c.t || '') + ' ' + (r.user || '')).toLowerCase().indexOf(ft) === -1) return;
+                    rows.push({ r: r, c: c });
+                });
+            });
+            document.getElementById('auditCount').textContent = rows.length + '건';
+            if (!rows.length) { body.innerHTML = '<div class="audit-empty">기록이 없습니다.</div>'; return; }
+            const ymd = function(ym, d) { return ym + '-' + String(d).padStart(2, '0'); };
+            body.innerHTML = '<table class="audit-table"><thead><tr><th>변경 시각</th><th>사용자</th><th>일정 날짜</th><th>동작</th><th>내용</th></tr></thead><tbody>' +
+                rows.slice(0, 2000).map(function(x) {
+                    const r = x.r, c = x.c;
+                    let content;
+                    if (c.a === 'edit') content = '<span class="audit-before">' + escHtml(c.b || '') + '</span><span class="audit-arrow">→</span>' + escHtml(c.t || '');
+                    else if (c.a === 'del') content = escHtml(c.b || '');
+                    else if (c.a === 'move') content = escHtml(c.t || '') + ' <span class="audit-arrow">(' + escHtml(ymd(r.ym, c.f)) + '에서 옮김)</span>';
+                    else content = escHtml(c.t || '');
+                    if (r.fromCache) content += '<span class="audit-warn" title="서버 데이터를 받기 전에 저장되어, 다른 사람이 넣은 일정을 덮어썼을 수 있습니다">⚠ 캐시 기준 저장</span>';
+                    return '<tr><td class="nowrap audit-when">' + fmtAuditTime(r.ts) + '</td>' +
+                        '<td class="nowrap audit-user" title="' + escHtml(r.user || '') + '">' + escHtml(r.name || r.user || '') + '</td>' +
+                        '<td class="nowrap">' + escHtml(ymd(r.ym, c.d)) + '</td>' +
+                        '<td><span class="audit-act ' + escHtml(c.a) + '">' + (ACT[c.a] || escHtml(c.a)) + '</span></td>' +
+                        '<td>' + content + '</td></tr>';
+                }).join('') + '</tbody></table>';
         }
 
         function saveDayNotes() {
@@ -6329,6 +6578,8 @@
 
         document.addEventListener('keydown', function(e) {
             if (e.key !== 'Escape') return;
+            const auditOv = document.getElementById('auditOverlay');
+            if (auditOv && auditOv.classList.contains('active')) { closeAuditLog(); return; }
             const memoOv = document.getElementById('memoOverlay');
             if (memoOv && memoOv.classList.contains('active')) { closeMemo(); return; }
             const dEvOv = document.getElementById('dinnerEventOverlay');
@@ -6353,7 +6604,7 @@
             const el = document.activeElement;
             if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
             // 모달/메모/로그인/버전 오버레이가 열려 있으면 무시
-            const overlayOpen = ['modalOverlay', 'memoOverlay', 'loginOverlay', 'versionOverlay', 'attendanceOverlay', 'extInstallOverlay', 'dinnerOverlay', 'dinnerEventOverlay', 'dinnerRosterOverlay'].some(id => {
+            const overlayOpen = ['modalOverlay', 'memoOverlay', 'loginOverlay', 'versionOverlay', 'attendanceOverlay', 'extInstallOverlay', 'dinnerOverlay', 'dinnerEventOverlay', 'dinnerRosterOverlay', 'auditOverlay'].some(id => {
                 const o = document.getElementById(id);
                 return o && o.classList.contains('active');
             });
