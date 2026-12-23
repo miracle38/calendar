@@ -294,7 +294,7 @@ test.describe('11. 모달 동작', () => {
         await page.goto(URL);
         await page.locator('.day:not(.empty)').first().click();
         await expect(page.locator('#modalOverlay')).toHaveClass(/active/);
-        await page.click('.modal-close');
+        await page.click('#modalOverlay .modal-close');
         await expect(page.locator('#modalOverlay')).not.toHaveClass(/active/);
     });
 
